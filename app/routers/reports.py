@@ -43,12 +43,13 @@ def export_csv(telemetry: TelemetryDep, module: Module | None = None,
     writer = csv.writer(out)
     writer.writerow(["id", "timestamp", "module", "source", "quality", "duration_seconds",
                      "observations", "signal_samples", "rssi_mean", "rssi_min", "rssi_max",
-                     "satellites", "gps_fix", "file_count", "total_bytes", "channels"])
+                     "satellites", "gps_fix", "file_count", "total_bytes", "channels", "rssi_bands"])
     for row in telemetry.history.list(module, source, limit):
         m = row.metrics
         writer.writerow([row.id, row.timestamp, row.module, row.source, row.quality, row.duration_seconds,
                          m.observations, m.signal_samples, m.rssi_mean, m.rssi_min, m.rssi_max,
                          m.satellites, m.gps_fix, m.file_count, m.total_bytes,
-                         " ".join(f"{k}:{v}" for k, v in sorted(m.channels.items()))])
+                         " ".join(f"{k}:{v}" for k, v in sorted(m.channels.items())),
+                         " ".join(f"{k}:{v}" for k, v in sorted(m.rssi_bands.items()))])
     return Response(out.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": 'attachment; filename="marauder-report.csv"'})

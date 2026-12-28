@@ -1,4 +1,4 @@
-# maurauder_api — Marauder Diagnostics 0.3.2
+# maurauder_api — Marauder Diagnostics 0.4.0
 
 Interface visual local para o ESP32 com firmware Marauder, usando FastAPI, PySerial,
 JavaScript e SQLite. O PC assume o papel da tela: não é necessário ter display físico.
@@ -64,6 +64,41 @@ Em hardware com SD instalado, o próprio firmware pode salvar capturas se essa
 opção estiver habilitada; desative a gravação de capturas no firmware antes de
 usar a análise agregada.
 
+## Novidades da versão 0.4.0
+
+Compatibilidade de parsing revisada com base no código-fonte da tag
+[v1.22.0](https://github.com/justcallmekoko/ESP32Marauder/tree/v1.22.0)
+e na ajuda retornada pelo perfil Marauder v7. A placa física ainda precisa
+ser validada. O modo simulado está disponível em todos os módulos.
+
+| Tela | Operação | O que o resultado representa |
+|---|---|---|
+| Protocolo serial | Consulta estruturada de protocolo | Versão do protocolo, correspondência de transação, resultado, capacidades conhecidas e tempo de consulta |
+| Configurações | Leitura de opções booleanas e alteração restrita com releitura | Estado confirmado ou desconhecido. Não retorna credenciais |
+| Contador de pacotes | Janela manual limitada a 5 s | Maior contador acumulado reportado e quantidade de leituras; não soma valores acumulados, nem seleciona dispositivos |
+| Canais | Consulta nativa do canal configurado e gráfico de anúncios | Canal reportado e distribuição dos registros reconhecidos; não é medição de ocupação espectral |
+| Inventário Wi-Fi | Consulta da lista retida ou nova amostra de anúncios | Contagem, distribuição por canal e RSSI médio; não identifica redes, não garante propriedade; a coleta nova dura 5 s e não altera seleções |
+| Bluetooth LE | Amostra agregada com histograma RSSI | Contagem de registros, média, mínimo, máximo, faixas de sinal; não identifica dispositivos individuais |
+
+O parser Wi-Fi passou a aceitar o prefixo numérico real junto ao canal,
+além do formato anterior. BLE aceita o prefixo numérico com o marcador
+Device. A versão continua a marcar respostas não reconhecidas como no_data,
+não como ausência de atividade. BLE mantém o histórico agregado e exporta
+as faixas RSSI no CSV/JSON; os resultados das cinco novas consultas nativas
+ficam apenas na tela durante a sessão, sem persistir a saída serial.
+
+Para testar com a placa: conecte pela Visão geral; abra Protocolo serial,
+execute o teste; consulte Configurações e confira os estados. O painel permite
+alternar LED, ChanHop e Censor, e desativar opções de transmissão/gravação.
+Antes de coletar contadores, o firmware deve confirmar SavePCAP desativado
+e ter somente seleções existentes próprias/autorizadas. Se não houver
+seleções, o resultado pode estar indisponível. As consultas não restauram
+defaults ou enviam comandos arbitrários. Censor não garante anonimização.
+
+As capacidades machine-mode são declaradas pelo firmware, não implicam
+cartão SD presente ou acesso aos arquivos. Nenhuma operação de backup,
+restauração ou transferência é exposta por esta versão.
+
 ## Ajuda do firmware
 
 Depois de conectar o ESP32, abra **Ajuda do firmware** no menu ou na Visão geral
@@ -116,6 +151,14 @@ Git). A API oferece remoção do histórico; o console solicita confirmação.
 | POST | /api/info/refresh | Atualizar informações |
 | POST | /api/help | Consulta fixa à ajuda nativa do firmware |
 | POST | /api/wifi/sample | Amostra Wi-Fi |
+| POST | /api/protocol/diagnose | Verificar protocolo e transação |
+| POST | /api/settings/read | Consultar opções booleanas |
+| POST | /api/settings/change | Alterar opção permitida e reler |
+| POST | /api/wifi/channel/read | Ler canal configurado |
+| POST | /api/wifi/inventory | Inventário agregado de APs retidos |
+| POST | /api/wifi/inventory/sample | Inventário de anúncios, agregado por janela |
+| POST | /api/wifi/packets/sample | Amostra dos contadores nativos |
+| POST | /api/ble/aggregate/sample | Amostra BLE e faixas RSSI |
 | GET | /api/wifi/channels | Última distribuição por canal |
 | POST | /api/wifi/deauth/sample | Observação defensiva |
 | POST | /api/ble/sample | Amostra BLE |
@@ -133,7 +176,7 @@ Git). A API oferece remoção do histórico; o console solicita confirmação.
 As chamadas POST/DELETE necessitam do cabeçalho
 `X-Local-Client: marauder-diagnostics`. Amostras exigem corpo
 `{"authorized": true}`, confirmação de uso autorizado e eventual periférico.
-O Swagger apresenta os contratos e parâmetros. WebSocket não é representado
+Contador exige também selected_authorized: true; alteração de configuração recebe name e enabled, validados em uma lista permitida. O Swagger apresenta os contratos e parâmetros. WebSocket não é representado
 nativamente no OpenAPI: o endpoint HTTP `GET /api/telemetry` documenta a rota
 WS. O WebSocket aceita somente a origem local exata, não aceita mensagens
 de comando e não dispara coletas periódicas.
@@ -149,11 +192,12 @@ app/
 ├── main.py
 ├── core/                # configuração, dependências, limites de acesso
 ├── routers/             # serial, device, diagnostics, wifi, bluetooth,
-│                        # peripherals, telemetry, reports
+│                        # peripherals, telemetry, reports, native
 ├── schemas/             # contratos Pydantic
 ├── services/
 │   ├── serial_service.py
 │   ├── marauder_service.py
+│   ├── native.py        # parsers de consultas nativas
 │   ├── metrics.py
 │   ├── history_service.py
 │   └── telemetry_service.py

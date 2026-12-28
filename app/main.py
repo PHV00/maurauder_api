@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .core.config import API_TITLE, API_VERSION, STATIC_DIR, BASE_DIR
 from .core.security import install_security
-from .routers import device, diagnostics, serial, wifi, bluetooth, peripherals, telemetry, reports
+from .routers import device, diagnostics, serial, wifi, bluetooth, peripherals, telemetry, reports, native
 from .services.marauder_service import DeviceService
 from .services.serial_service import DeviceError
 from .services.history_service import HistoryService
@@ -50,7 +50,7 @@ def create_app(service: DeviceService | None = None, *, testing: bool = False, h
     app.include_router(serial.router)
     app.include_router(device.router)
     app.include_router(diagnostics.router)
-    for feature in (wifi, bluetooth, peripherals, telemetry, reports):
+    for feature in (wifi, bluetooth, peripherals, telemetry, reports, native):
         app.include_router(feature.router)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 

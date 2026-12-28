@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import re
 import time
+from uuid import uuid4
 from typing import Any
 
 from ..core.config import BAUD_RATE
 from ..schemas.telemetry import RadioModule
+from .native import SETTINGS
 
 FIELDS = {
     "firmware": "firmware",
@@ -145,6 +147,48 @@ class SerialTransport:
         except (OSError, ValueError) as exc:
             raise DeviceError("Falha ao consultar help pela serial. Reconecte o dispositivo.") from exc
 
+    def _query_native(self, command: bytes) -> tuple[str, bool]:
+        """Only called by fixed internal methods. Bounded reads, no raw HTTP access."""
+        try:
+            self._serial.reset_input_buffer()
+            self._serial.write(command)
+            self._serial.flush()
+            buffer = bytearray()
+            deadline = time.monotonic() + 5.0
+            last_data = None
+            while time.monotonic() < deadline and len(buffer) < 65536:
+                chunk = self._serial.read(min(512, 65536 - len(buffer)))
+                if chunk:
+                    buffer.extend(chunk)
+                    last_data = time.monotonic()
+                elif last_data is not None and time.monotonic() - last_data >= 0.8:
+                    return buffer.decode("utf-8", errors="replace"), False
+            return buffer.decode("utf-8", errors="replace"), True
+        except (OSError, ValueError) as exc:
+            raise DeviceError("Falha na consulta nativa do firmware.") from exc
+
+    def query_protocol(self) -> tuple[str, bool, str]:
+        transaction = uuid4().hex
+        raw, incomplete = self._query_native(("protocolinfo --machine " + transaction + "\n").encode("ascii"))
+        return raw, incomplete, transaction
+
+    def query_settings(self) -> tuple[str, bool]:
+        return self._query_native(b"settings\n")
+
+    def change_setting(self, name: str, enabled: bool) -> None:
+        if name not in SETTINGS or type(enabled) is not bool or (enabled and name in {"ForcePMKID", "ForceProbe", "SavePCAP", "EPDeauth"}):
+            raise DeviceError("Alteração não permitida.")
+        self._query_native(("settings -s " + name + (" enable" if enabled else " disable") + "\n").encode("ascii"))
+
+    def query_channel(self) -> tuple[str, bool]:
+        return self._query_native(b"channel\n")
+
+    def query_inventory(self) -> tuple[str, bool]:
+        return self._query_native(b"list -a\n")
+
+    def collect_packets(self) -> str:
+        return self._collect_command(b"packetcount\n", 5.0)
+
     def collect(self, module: RadioModule) -> str:
         """Janela curta e limitada; encerra a observação mesmo em caso de falha."""
         commands = {
@@ -153,8 +197,9 @@ class SerialTransport:
             "deauth": b"sniffdeauth\n",
             "gps": b"gpsdata\n",
         }
-        command = commands[module]
-        duration = 7.0 if module == "gps" else 5.0
+        return self._collect_command(commands[module], 7.0 if module == "gps" else 5.0)
+
+    def _collect_command(self, command: bytes, duration: float) -> str:
         buffer = bytearray()
         started = False
         try:

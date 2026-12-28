@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Marauder Diagnostics — Console</title>
-  <link rel="stylesheet" href="/static/styles.css?v=0.3.2">
-  <script src="/static/app.js?v=0.3.2" defer></script>
+  <link rel="stylesheet" href="/static/styles.css?v=0.4.0">
+  <script src="/static/app.js?v=0.4.0" defer></script>
 </head>
 <body>
   <div class="layout">
@@ -14,9 +14,13 @@
       <nav aria-label="Módulos">
         <a href="#overview" data-page="overview"><span>▦</span> Visão geral</a>
         <a href="#help" data-page="help"><span>?</span> Ajuda do firmware</a>
+        <a href="#protocol" data-page="protocol"><span>⇄</span> Protocolo serial</a>
+        <a href="#settings" data-page="settings"><span>⚙</span> Configurações</a>
         <p>ANÁLISE DE RÁDIO</p>
         <a href="#wifi" data-page="wifi"><span>◉</span> Wi-Fi</a>
         <a href="#channels" data-page="channels"><span>▥</span> Canais</a>
+        <a href="#packets" data-page="packets"><span>≋</span> Contador de pacotes</a>
+        <a href="#networks" data-page="networks"><span>▤</span> Inventário Wi-Fi</a>
         <a href="#signal" data-page="signal"><span>∿</span> RSSI</a>
         <a href="#ble" data-page="ble"><span>ᛒ</span> Bluetooth LE</a>
         <a href="#deauth" data-page="deauth"><span>◇</span> Monitor defensivo</a>
@@ -28,7 +32,7 @@
         <a href="#gps" data-page="gps"><span>⌖</span> GPS</a>
         <a href="#sd" data-page="sd"><span>▤</span> MicroSD</a>
       </nav>
-      <div class="sidebar-bottom"><a href="/docs">Swagger UI ↗</a><a href="/redoc">ReDoc ↗</a><small>API 0.3.2 · servidor local</small></div>
+      <div class="sidebar-bottom"><a href="/docs">Swagger UI ↗</a><a href="/redoc">ReDoc ↗</a><small>API 0.4.0 · servidor local</small></div>
     </aside>
     <main class="main">
       <header class="topbar">

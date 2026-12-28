@@ -26,6 +26,7 @@ class Metrics(BaseModel):
     rssi_mean: float | None = None
     rssi_min: int | None = None
     rssi_max: int | None = None
+    rssi_bands: dict[Literal["forte", "moderado", "fraco"], int] = Field(default_factory=dict)
     channels: dict[int, int] = Field(default_factory=dict)
     satellites: int | None = None
     gps_fix: bool | None = None
