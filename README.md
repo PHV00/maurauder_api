@@ -1,6 +1,6 @@
 # maurauder_api — Marauder Diagnostics
 
-Painel e API local em Python para consultar informações de um ESP32 que já executa o firmware Marauder. A versão 0.1.0 usa USB/Serial a 115200 baud, com consulta fixa `info`. O painel também tem um modo de simulação para testar sem hardware.
+Painel e API local em Python para consultar informações de um ESP32 que já executa o firmware Marauder. A versão 0.2.0 usa USB/Serial a 115200 baud, com consulta fixa `info`. O painel também tem um modo de simulação para testar sem hardware.
 
 ## Requisitos
 
@@ -27,6 +27,14 @@ Se a porta 8000 já estiver ocupada, feche o outro processo ou inicie o Uvicorn 
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8001
+```
+
+## Atualizar um clone existente
+
+```powershell
+git pull --ff-only
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe run.py
 ```
 
 ## Testar o hardware
@@ -61,24 +69,49 @@ Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/info"
 Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/disconnect" -Method Post -Headers $headers
 ```
 
-## Arquitetura
+## Arquitetura FastAPI modular (v0.2.0)
 
 ```text
 maurauder_api/
 ├── app/
-│   ├── main.py           # API FastAPI, limites de origem
-│   ├── serial_service.py # sessão serial, parser de informações, simulação
-│   └── static/           # dashboard web, CSS e JavaScript
-├── tests/                 # testes de parser e API local
+│   ├── main.py                 # composição do FastAPI e ciclo de vida
+│   ├── core/
+│   │   ├── config.py           # configuração local
+│   │   ├── dependencies.py     # injeção da sessão serial
+│   │   └── security.py         # limites de origem e cabeçalho local
+│   ├── routers/
+│   │   ├── device.py           # estado da sessão
+│   │   ├── serial.py           # portas, conexão e desconexão
+│   │   └── diagnostics.py      # informações do dispositivo
+│   ├── schemas/
+│   │   ├── connection.py       # modelos de entrada e portas
+│   │   └── device.py           # modelos de resposta
+│   ├── services/
+│   │   ├── serial_service.py   # transporte USB/serial, parser, simulação
+│   │   └── marauder_service.py # sessão, cache e diagnóstico
+│   ├── serial_service.py       # compatibilidade com imports v0.1
+│   └── static/                 # dashboard web
+├── tests/
+├── .env.example
 ├── requirements.txt
 ├── requirements-dev.txt
 ├── run.py
 └── README.md
 ```
 
+O fluxo é dashboard/cliente → router FastAPI → serviço de sessão → transporte serial. A instância de sessão é injetada via dependência FastAPI, pertence a uma única aplicação e é liberada no encerramento. Os schemas mantêm o contrato das seis rotas existentes e organizam a documentação Swagger por categoria.
+
+### Configuração
+
+Opcionalmente copie `.env.example` para `.env` (ignorado pelo Git) e ajuste `MARAUDER_API_PORT`. O comando `python run.py` usa essa configuração, com prioridade para a variável de ambiente. O host permanece fixo em 127.0.0.1. Ao executar Uvicorn diretamente, use `--host 127.0.0.1 --port 8000` ou escolha outra porta local.
+
+Para novos módulos de diagnóstico, mantenha as rotas em `app/routers`, os contratos em `app/schemas` e a lógica em `app/services`. Registre os routers em `app/main.py` e escreva testes antes de publicar.
+
 O servidor escuta somente em 127.0.0.1 por padrão. Não abra a porta para a rede ou internet. Não há autenticação remota, repasse de comandos CLI arbitrários, acionamento de funções de rádio ou armazenamento de dados sensíveis. A API consulta apenas a identificação do dispositivo e permite abrir/fechar a conexão USB. O endereço MAC e a saída bruta não são armazenados nem exibidos. Use funcionalidades de rede exclusivamente em um laboratório próprio ou autorizado.
 
 ## Testes
+
+Os testes cobrem o modo demo, o contrato OpenAPI, os limites de acesso, o isolamento de sessões e um transporte serial simulado por mocks.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
