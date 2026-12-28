@@ -16,11 +16,11 @@ class ModularTests(unittest.TestCase):
     def test_openapi_contract(self):
         with TestClient(create_app(testing=True)) as client:
             spec = client.get("/openapi.json").json()
-            self.assertEqual(spec["info"]["version"], "0.2.0")
-            self.assertEqual(set(spec["paths"]), {
+            self.assertEqual(spec["info"]["version"], "0.3.0")
+            self.assertTrue({
                 "/api/ports", "/api/status", "/api/connect",
                 "/api/disconnect", "/api/info", "/api/info/refresh",
-            })
+            }.issubset(spec["paths"]))
             self.assertEqual(spec["paths"]["/api/info"]["get"]["tags"], ["Diagnóstico"])
             self.assertIn("DiagnosticResponse", spec["components"]["schemas"])
             self.assertEqual(client.get("/docs").status_code, 200)

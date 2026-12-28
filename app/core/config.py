@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parents[2]
 STATIC_DIR = BASE_DIR / "app" / "static"
 API_TITLE = "Marauder Diagnostics"
-API_VERSION = "0.2.0"
+API_VERSION = "0.3.0"
 LOCAL_HOST = "127.0.0.1"
 LOCAL_CLIENT = "marauder-diagnostics"
 BAUD_RATE = 115200

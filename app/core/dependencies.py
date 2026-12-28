@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from ..services.marauder_service import DeviceService
+from ..services.telemetry_service import TelemetryService
 
 
 def get_device(request: Request) -> DeviceService:
@@ -11,3 +12,10 @@ def get_device(request: Request) -> DeviceService:
 
 
 DeviceDep = Annotated[DeviceService, Depends(get_device)]
+
+
+def get_telemetry(request: Request) -> TelemetryService:
+    return request.app.state.telemetry
+
+
+TelemetryDep = Annotated[TelemetryService, Depends(get_telemetry)]

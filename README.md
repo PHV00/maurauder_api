@@ -1,17 +1,12 @@
-# maurauder_api — Marauder Diagnostics
+# maurauder_api — Marauder Diagnostics 0.3.0
 
-Painel e API local em Python para consultar informações de um ESP32 que já executa o firmware Marauder. A versão 0.2.0 usa USB/Serial a 115200 baud, com consulta fixa `info`. O painel também tem um modo de simulação para testar sem hardware.
+Interface visual local para o ESP32 com firmware Marauder, usando FastAPI, PySerial,
+JavaScript e SQLite. O PC assume o papel da tela: não é necessário ter display físico.
+O servidor usa 127.0.0.1 e a CLI serial opera a 115200 baud.
 
-## Requisitos
+## Instalação (Windows / PowerShell)
 
-- Python 3.10 ou superior
-- Windows, Linux ou macOS
-- Cabo USB de dados; driver USB/serial da placa, se necessário
-- Firmware com CLI serial operacional
-
-## Instalação no Windows (PowerShell)
-
-Clone o repositório e abra o PowerShell na pasta do projeto. Execute:
+Para um clone novo:
 
 ```powershell
 git clone https://github.com/PHV00/maurauder_api.git
@@ -21,15 +16,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe run.py
 ```
 
-Abra **http://127.0.0.1:8000**. A documentação OpenAPI fica em **http://127.0.0.1:8000/docs**.
-
-Se a porta 8000 já estiver ocupada, feche o outro processo ou inicie o Uvicorn em outra porta local:
-
-```powershell
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8001
-```
-
-## Atualizar um clone existente
+Para atualizar um clone existente:
 
 ```powershell
 git pull --ff-only
@@ -37,91 +24,142 @@ git pull --ff-only
 .\.venv\Scripts\python.exe run.py
 ```
 
-## Testar o hardware
+- Dashboard: http://127.0.0.1:8000
+- Swagger: http://127.0.0.1:8000/docs
+- ReDoc: http://127.0.0.1:8000/redoc
+- OpenAPI: http://127.0.0.1:8000/openapi.json
 
-1. Feche o Monitor Serial do Arduino IDE e qualquer programa que mantenha a porta COM aberta.
-2. Conecte o ESP32 pelo USB.
-3. No painel, escolha ESP32 via USB e selecione a porta COM correta.
-4. Clique em Conectar. O programa consulta `info` automaticamente.
-5. Use Atualizar dados para consultar as informações novamente; Desconectar libera a porta.
-6. Se não receber resposta, pressione EN para reiniciar e confirme a CLI a 115200 baud no Arduino IDE antes de reconectar ao painel.
-7. Se a placa retornar um perfil como "Marauder v7", isso identifica o alvo compilado do firmware, não necessariamente o hardware físico.
+Python 3.10+; Windows, Linux e macOS. Opcionalmente copie `.env.example` para
+`.env` e ajuste `MARAUDER_API_PORT`. O host permanece local. Use um único worker
+do Uvicorn, pois a sessão serial pertence a uma única instância. Para desenvolvimento:
 
-Para testar sem uma placa, selecione **Simulação**. Os dados são explicitamente fictícios.
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
 
-## API
+## Primeiro teste
+
+1. Selecione **Simulação** na visão geral e clique em **Conectar**.
+2. Abra Wi-Fi, Canais, RSSI, Bluetooth LE, Monitor defensivo e GPS, e execute
+   uma amostra em cada módulo. Os resultados sintéticos sempre têm fonte `demo`.
+3. Abra Telemetria, Histórico e Relatórios para acompanhar e exportar resultados.
+4. Desconecte a simulação antes de abrir uma porta COM.
+
+Para o ESP32 físico, feche o Monitor Serial do Arduino IDE, conecte o cabo USB de
+dados, selecione a porta COM e clique em **Conectar**. O programa consulta `info`
+para validar a CLI. Em seguida, em ambiente próprio ou autorizado, execute uma
+amostra diagnóstica. Cada janela de rádio é limitada a 5 segundos, ou 7 para GPS,
+mais o tempo de encerramento/verificação. O firmware precisa aceitar a consulta
+fixa correspondente. Não há passthrough de comandos, transmissão de ataques,
+seleção de alvos ou coleta contínua automática.
+
+As consultas por CLI foram escolhidas conforme a [documentação upstream](https://github.com/justcallmekoko/ESP32Marauder/wiki/CLI-Usage).
+A compatibilidade de formato serial com todos os builds não está garantida: o
+parser aceita registros numéricos reconhecíveis e descarta as demais linhas.
+Se uma resposta não contiver registros reconhecíveis, a API retorna `no_data`,
+o que não significa ausência de tráfego. Se o encerramento serial falhar, a sessão
+é invalidada e o usuário deve reiniciar o ESP32. GPS ou MicroSD onboard não são
+detectados pelo nome de hardware retornado em `info`.
+Em hardware com SD instalado, o próprio firmware pode salvar capturas se essa
+opção estiver habilitada; desative a gravação de capturas no firmware antes de
+usar a análise agregada.
+
+## Módulos e limitações
+
+| Tela | Funcionalidade | Fonte |
+| --- | --- | --- |
+| Visão geral | portas COM, info, conexão | serial ou demo |
+| Wi-Fi | contagem de registros de anúncios, RSSI | serial experimental ou demo |
+| Canais | distribuição de registros por canal 2,4 GHz | amostra Wi-Fi |
+| RSSI | média, mínimo, máximo e amostras | Wi-Fi/BLE |
+| Bluetooth LE | quantidade de registros e intensidade | serial experimental ou demo |
+| Monitor defensivo | registros de desautenticação observados, sem ataque | serial experimental ou demo |
+| Telemetria | estado e última amostra de cada fonte via WebSocket | estado local |
+| Histórico | retenção de até 1.000 amostras em SQLite | local |
+| Relatórios | downloads CSV/JSON com filtros de fonte e módulo | local |
+| GPS | indicador de fix e satélites, sem coordenadas | periférico físico opcional ou demo |
+| MicroSD | contagem e tamanho de arquivos selecionados pelo navegador no PC | inventário local |
+
+A contagem não representa número de redes/dispositivos únicos nem ocupação
+espectral. RSSI não mede distância. Uma observação de desautenticação não
+prova ataque. O adapter GPS é experimental e depende de um receptor físico
+e formato compatível. A integração MicroSD é um inventário do cartão montado
+no PC; não lê nem grava arquivos no cartão conectado diretamente ao ESP32.
+O dashboard não usa endereços MAC, SSIDs, nomes Bluetooth, coordenadas,
+pacotes, credenciais ou a saída serial bruta como dados persistidos.
+O histórico guarda amostras agregadas em `data/diagnostics.sqlite3` (ignorado pelo
+Git). A API oferece remoção do histórico; o console solicita confirmação.
+
+## API REST e WebSocket
 
 | Método | Rota | Uso |
 | --- | --- | --- |
 | GET | /api/ports | Listar portas |
 | GET | /api/status | Estado da sessão |
-| GET | /api/info | Último diagnóstico em memória |
-| POST | /api/connect | Conectar via serial ou simulação |
+| GET | /api/info | Informações em memória |
+| POST | /api/connect | Conectar via serial ou demo |
 | POST | /api/disconnect | Encerrar conexão |
-| POST | /api/info/refresh | Consultar informações novamente |
+| POST | /api/info/refresh | Atualizar informações |
+| POST | /api/wifi/sample | Amostra Wi-Fi |
+| GET | /api/wifi/channels | Última distribuição por canal |
+| POST | /api/wifi/deauth/sample | Observação defensiva |
+| POST | /api/ble/sample | Amostra BLE |
+| GET | /api/peripherals/status | Status e limitações de periféricos |
+| POST | /api/peripherals/gps/sample | Consultar estado GPS |
+| POST | /api/peripherals/sd/inventory | Registrar contagem/tamanho de arquivos |
+| GET | /api/telemetry | Estado e últimas amostras |
+| GET | /api/telemetry/rssi | Últimas amostras RSSI Wi-Fi e BLE |
+| WS | /api/telemetry/ws | Atualizações somente leitura |
+| GET | /api/history | Histórico filtrável |
+| DELETE | /api/history | Apagar histórico |
+| GET | /api/reports/csv | Exportação CSV |
+| GET | /api/reports/json | Exportação JSON |
 
-As chamadas POST precisam do cabeçalho `X-Local-Client: marauder-diagnostics`, apresentado na documentação /docs. Exemplo PowerShell para simulação:
+As chamadas POST/DELETE necessitam do cabeçalho
+`X-Local-Client: marauder-diagnostics`. Amostras exigem corpo
+`{"authorized": true}`, confirmação de uso autorizado e eventual periférico.
+O Swagger apresenta os contratos e parâmetros. WebSocket não é representado
+nativamente no OpenAPI: o endpoint HTTP `GET /api/telemetry` documenta a rota
+WS. O WebSocket aceita somente a origem local exata, não aceita mensagens
+de comando e não dispara coletas periódicas.
 
-```powershell
-$headers = @{ "X-Local-Client" = "marauder-diagnostics" }
-Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/connect" -Method Post -Headers $headers -ContentType "application/json" -Body '{"mode":"demo"}'
-Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/info"
-Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/disconnect" -Method Post -Headers $headers
-```
+O servidor é local sem autenticação multiusuário; não o exponha à rede externa.
+Não há ferramentas para injeção, fraude, rastreamento individual ou repasse
+arbitrário de comandos.
 
-## Arquitetura FastAPI modular (v0.2.0)
+## Arquitetura
 
 ```text
-maurauder_api/
-├── app/
-│   ├── main.py                 # composição do FastAPI e ciclo de vida
-│   ├── core/
-│   │   ├── config.py           # configuração local
-│   │   ├── dependencies.py     # injeção da sessão serial
-│   │   └── security.py         # limites de origem e cabeçalho local
-│   ├── routers/
-│   │   ├── device.py           # estado da sessão
-│   │   ├── serial.py           # portas, conexão e desconexão
-│   │   └── diagnostics.py      # informações do dispositivo
-│   ├── schemas/
-│   │   ├── connection.py       # modelos de entrada e portas
-│   │   └── device.py           # modelos de resposta
-│   ├── services/
-│   │   ├── serial_service.py   # transporte USB/serial, parser, simulação
-│   │   └── marauder_service.py # sessão, cache e diagnóstico
-│   ├── serial_service.py       # compatibilidade com imports v0.1
-│   └── static/                 # dashboard web
-├── tests/
-├── .env.example
-├── requirements.txt
-├── requirements-dev.txt
-├── run.py
-└── README.md
+app/
+├── main.py
+├── core/                # configuração, dependências, limites de acesso
+├── routers/             # serial, device, diagnostics, wifi, bluetooth,
+│                        # peripherals, telemetry, reports
+├── schemas/             # contratos Pydantic
+├── services/
+│   ├── serial_service.py
+│   ├── marauder_service.py
+│   ├── metrics.py
+│   ├── history_service.py
+│   └── telemetry_service.py
+├── serial_service.py    # importações de compatibilidade
+└── static/              # dashboard responsivo
+tests/
 ```
 
-O fluxo é dashboard/cliente → router FastAPI → serviço de sessão → transporte serial. A instância de sessão é injetada via dependência FastAPI, pertence a uma única aplicação e é liberada no encerramento. Os schemas mantêm o contrato das seis rotas existentes e organizam a documentação Swagger por categoria.
-
-### Configuração
-
-Opcionalmente copie `.env.example` para `.env` (ignorado pelo Git) e ajuste `MARAUDER_API_PORT`. O comando `python run.py` usa essa configuração, com prioridade para a variável de ambiente. O host permanece fixo em 127.0.0.1. Ao executar Uvicorn diretamente, use `--host 127.0.0.1 --port 8000` ou escolha outra porta local.
-
-Para novos módulos de diagnóstico, mantenha as rotas em `app/routers`, os contratos em `app/schemas` e a lógica em `app/services`. Registre os routers em `app/main.py` e escreva testes antes de publicar.
-
-O servidor escuta somente em 127.0.0.1 por padrão. Não abra a porta para a rede ou internet. Não há autenticação remota, repasse de comandos CLI arbitrários, acionamento de funções de rádio ou armazenamento de dados sensíveis. A API consulta apenas a identificação do dispositivo e permite abrir/fechar a conexão USB. O endereço MAC e a saída bruta não são armazenados nem exibidos. Use funcionalidades de rede exclusivamente em um laboratório próprio ou autorizado.
+Fluxo de amostra: router → TelemetryService → DeviceService (lock serial) →
+SerialTransport → parser de métricas → SQLite → resposta + telemetria.
+A aplicação preserva as rotas da versão 0.2.0.
 
 ## Testes
-
-Os testes cobrem o modo demo, o contrato OpenAPI, os limites de acesso, o isolamento de sessões e um transporte serial simulado por mocks.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-## Desenvolvimento no GitHub
-
-O repositório está em https://github.com/PHV00/maurauder_api. Para contribuir, crie uma branch para a alteração, rode os testes e abra um pull request. Nenhuma porta serial, log ou credencial deve ser enviada ao repositório.
-
-## Limitações
-
-O modo de simulação e os testes de API não substituem testes em hardware real. O perfil do firmware, o comportamento do USB e as dependências do seu computador podem variar. O projeto não altera o firmware nem pressupõe acesso a API REST nativa do ESP32.
+Testes cobrem contratos, integração, simulação, serial com mocks,
+privacidade, encerramento, armazenamento, exportação e WebSocket. Não
+substituem validação na placa física. Se o seu ESP32 retornar formato diferente
+ou não dispuser de periféricos, o resultado será incompleto ou indisponível;
+a interface não inventa medições.

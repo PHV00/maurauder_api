@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import threading
+import time
 from datetime import datetime, timezone
 from typing import Any
 
 from ..core.config import BAUD_RATE
+from ..schemas.telemetry import RadioModule, Snapshot
+from .metrics import parse_metrics, simulated_metrics
 from .serial_service import DeviceError, DemoTransport, SerialTransport, list_serial_ports, parse_info
 
 
@@ -75,6 +78,31 @@ class DeviceService:
             self._info = parsed
             self._updated_at = datetime.now(timezone.utc).isoformat()
             return self.cached_info()
+
+    def sample(self, module: RadioModule) -> Snapshot:
+        """Medição agregada, sem selecionar dispositivos ou executar comandos livres."""
+        with self._lock:
+            if self._transport is None:
+                raise DeviceError("Conecte o ESP32 ou inicie o modo simulação.")
+            started = time.monotonic()
+            if self._mode == "demo":
+                metrics = simulated_metrics(module)
+                quality = "simulated"
+                source = "demo"
+            else:
+                try:
+                    raw = self._transport.collect(module)
+                    metrics = parse_metrics(module, raw)
+                except DeviceError:
+                    self.disconnect()
+                    raise
+                quality = "observed" if metrics.observations else "no_data"
+                source = "serial"
+            return Snapshot(
+                module=module, source=source, timestamp=datetime.now(timezone.utc).isoformat(),
+                quality=quality, duration_seconds=round(time.monotonic() - started, 2),
+                metrics=metrics,
+            )
 
     def disconnect(self) -> dict[str, Any]:
         with self._lock:

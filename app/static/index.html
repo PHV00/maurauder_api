@@ -1,54 +1,46 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Marauder Diagnostics</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Marauder Diagnostics — Console</title>
   <link rel="stylesheet" href="/static/styles.css">
   <script src="/static/app.js" defer></script>
 </head>
 <body>
-  <main class="shell">
-    <header class="header">
-      <div class="brand">
-        <div class="mark" aria-hidden="true"><span></span><span></span><span></span></div>
-        <div><h1>Marauder Diagnostics</h1><p>Painel serial local</p></div>
-      </div>
-      <a class="docs" href="/docs">API docs <span aria-hidden="true">↗</span></a>
-    </header>
-    <section class="statusbar" aria-live="polite">
-      <div class="state"><span id="indicator" class="indicator"></span><strong id="status">Desconectado</strong></div>
-      <div class="meta"><span id="port-label">Sem porta</span><span>115200 baud</span></div>
-    </section>
-    <div class="grid">
-      <section class="panel connection">
-        <h2>Conexão</h2>
-        <label for="mode">Modo</label>
-        <select id="mode"><option value="serial">ESP32 via USB</option><option value="demo">Simulação</option></select>
-        <label for="ports">Porta serial</label>
-        <div class="port-row"><select id="ports" aria-label="Porta serial"><option value="">Carregando...</option></select><button id="scan" class="secondary" aria-label="Atualizar portas">↻</button></div>
-        <p id="port-hint" class="hint">Feche o monitor serial do Arduino IDE antes de conectar.</p>
-        <div class="actions"><button id="connect">Conectar</button><button id="disconnect" class="secondary" disabled>Desconectar</button></div>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="#overview"><span class="mark">M</span><span>Marauder<span class="muted brand-sub">Diagnostics console</span></span></a>
+      <nav aria-label="Módulos">
+        <a href="#overview" data-page="overview"><span>▦</span> Visão geral</a>
+        <p>ANÁLISE DE RÁDIO</p>
+        <a href="#wifi" data-page="wifi"><span>◉</span> Wi-Fi</a>
+        <a href="#channels" data-page="channels"><span>▥</span> Canais</a>
+        <a href="#signal" data-page="signal"><span>∿</span> RSSI</a>
+        <a href="#ble" data-page="ble"><span>ᛒ</span> Bluetooth LE</a>
+        <a href="#deauth" data-page="deauth"><span>◇</span> Monitor defensivo</a>
+        <p>DADOS</p>
+        <a href="#telemetry" data-page="telemetry"><span>⏱</span> Telemetria</a>
+        <a href="#history" data-page="history"><span>≡</span> Histórico</a>
+        <a href="#reports" data-page="reports"><span>↓</span> Relatórios</a>
+        <p>PERIFÉRICOS</p>
+        <a href="#gps" data-page="gps"><span>⌖</span> GPS</a>
+        <a href="#sd" data-page="sd"><span>▤</span> MicroSD</a>
+      </nav>
+      <div class="sidebar-bottom"><a href="/docs">Swagger UI ↗</a><a href="/redoc">ReDoc ↗</a><small>API 0.3.0 · servidor local</small></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-title">ESP32 <span class="muted">/</span> <span id="breadcrumb">Visão geral</span></div>
+        <div class="connection-state"><span class="dot" id="status-dot"></span><span id="status-text">Desconectado</span><span class="divider-vertical"></span><span id="ws-text" class="muted">Telemetria offline</span></div>
+      </header>
+      <section class="content">
+        <div id="notice" class="notice" role="status" hidden></div>
+        <div id="mode-banner" class="notice demo" hidden>Modo simulação ativo. Os valores abaixo não são medições reais.</div>
+        <div id="page-content"></div>
       </section>
-      <section class="panel device">
-        <div class="panel-title"><h2>Dispositivo</h2><button id="refresh" class="secondary refresh" disabled>Atualizar dados</button></div>
-        <div id="demo-banner" class="demo" hidden>Modo de simulação — não conectado a uma placa física.</div>
-        <dl class="details">
-          <div><dt>Firmware</dt><dd id="firmware">—</dd></div>
-          <div><dt>Versão</dt><dd id="version">—</dd></div>
-          <div><dt>Perfil de hardware</dt><dd id="hardware">—</dd></div>
-          <div><dt>ESP-IDF</dt><dd id="esp-idf">—</dd></div>
-          <div><dt>Partição</dt><dd id="partition">—</dd></div>
-          <div><dt>FCC ID</dt><dd id="fcc">—</dd></div>
-        </dl>
-        <p id="updated" class="hint">Aguardando conexão.</p>
-      </section>
-    </div>
-    <section class="panel activity">
-      <div class="panel-title"><h2>Eventos desta sessão</h2><button id="clear" class="secondary">Limpar</button></div>
-      <div id="events" role="log" aria-live="polite"><div class="empty">Nenhum evento registrado.</div></div>
-    </section>
-    <footer>Consulta do dispositivo em modo de diagnóstico. Nenhum log bruto ou endereço MAC é armazenado.</footer>
-  </main>
+    </main>
+  </div>
+  <noscript>Ative JavaScript para utilizar o console.</noscript>
 </body>
 </html>
