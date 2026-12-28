@@ -2,14 +2,14 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "—").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const pages = {overview:"Visão geral",wifi:"Wi-Fi",channels:"Canais",signal:"RSSI",ble:"Bluetooth LE",deauth:"Monitor defensivo",telemetry:"Telemetria",history:"Histórico",reports:"Relatórios",gps:"GPS",sd:"MicroSD"};
+const pages = {overview:"Visão geral",help:"Ajuda do firmware",wifi:"Wi-Fi",channels:"Canais",signal:"RSSI",ble:"Bluetooth LE",deauth:"Monitor defensivo",telemetry:"Telemetria",history:"Histórico",reports:"Relatórios",gps:"GPS",sd:"MicroSD"};
 const names = {wifi:"Wi-Fi",ble:"Bluetooth LE",deauth:"Desautenticação",gps:"GPS",sd:"MicroSD"};
 const sourceNames = {demo:"Simulação",serial:"Serial",local_sd:"Inventário local"};
 const qualityNames = {simulated:"Simulado",observed:"Observado",no_data:"Sem dados reconhecidos",local_inventory:"Inventário local"};
 let page = "overview", info = {connected:false,mode:null,device:{}}, state = {connected:false,mode:null,latest:{}};
 let ports = [], serialAvailable = false, selectedPort = "", selectedMode = "serial", authorized = false, gpsConfirmed = false;
 let busy = false, filterModule = "", filterSource = "", history = [], activity = [], wsOpen = false, socket;
-let inventory = null;
+let inventory = null, helpResult = null;
 const num = x => x === null || x === undefined ? "—" : Number(x).toLocaleString("pt-BR",{maximumFractionDigits:1});
 const when = t => t ? new Date(t).toLocaleString("pt-BR") : "Ainda não coletado";
 const attr = value => esc(value);
@@ -54,10 +54,32 @@ function modules(){return [
 function overview() {
   const d=info.device || {};
   const conn = '<div class="stack"><div><label for="mode">Modo de conexão</label><select id="mode"'+disabled(busy||state.connected)+'><option value="serial"'+(selectedMode==="serial"?" selected":"")+'>ESP32 via USB / Serial</option><option value="demo"'+(selectedMode==="demo"?" selected":"")+'>Simulação (sem placa)</option></select></div><div><label for="port">Porta serial</label><div class="row"><select class="grow" id="port"'+disabled(busy||state.connected||selectedMode==="demo")+'><option value="">'+(ports.length?"Selecione a porta":"Nenhuma porta encontrada")+'</option>'+ports.map(p=>'<option value="'+attr(p.device)+'"'+(p.device===selectedPort?" selected":"")+'>'+esc(p.device+" — "+p.description)+'</option>').join("")+'</select>'+btn("ports","Atualizar",true,busy||state.connected||selectedMode==="demo")+'</div></div><p class="small">115200 baud. Feche o Monitor Serial do Arduino IDE antes de conectar.'+(!serialAvailable?" PySerial não disponível.":"")+'</p></div><div class="actions">'+btn("connect",busy?"Aguarde…":"Conectar",false,busy||state.connected||(selectedMode==="serial"&&!selectedPort))+btn("disconnect","Desconectar",true,busy||!state.connected)+'</div>';
-  const device = details([["Firmware",d.firmware],["Versão",d.version],["Perfil de hardware",d.hardware],["ESP-IDF",d.esp_idf],["Partição",d.app_partition],["Última consulta",when(info.last_refresh)]])+'<div class="actions">'+btn("info","Atualizar informações",true,busy||!state.connected)+'</div><p class="small">O perfil de hardware não comprova quais periféricos estão instalados.</p>';
+  const device = details([["Firmware",d.firmware],["Versão",d.version],["Perfil de hardware",d.hardware],["ESP-IDF",d.esp_idf],["Partição",d.app_partition],["Última consulta",when(info.last_refresh)]])+'<div class="actions">'+btn("info","Atualizar informações",true,busy||!state.connected)+'<a class="btn secondary" href="#help">Ajuda do firmware ↗</a></div><p class="small">O perfil de hardware não comprova quais periféricos estão instalados.</p>';
   return heading("Visão geral","Console local para o ESP32, sem necessidade de uma tela física.",'<a class="btn secondary" href="/docs">Abrir Swagger ↗</a>')+
   '<div class="grid">'+metric("Conexão",state.connected?(state.mode==="demo"?"Demo":"USB"):"Offline",state.connected?"Sessão aberta":"Aguardando dispositivo","accent")+metric("Firmware",d.version||"—","Versão informada pela CLI")+metric("Baud rate","115200","Comunicação serial")+metric("Módulos","10","Análise, dados e periféricos")+'</div>'+
   '<div class="grid">'+panel("Conexão com dispositivo",conn,"",5)+panel("Informações do firmware",device,"",7)+'</div><div class="card-head"><h2>Módulos</h2></div><div class="grid">'+modules()+'</div>';
+}
+function helpPage() {
+  const result=helpResult;
+  const source=result?(result.source==="demo"?"Simulação":"ESP32 via serial"):"Aguardando consulta";
+  const output=result?'<label for="help-output">Resposta do firmware</label><textarea id="help-output" class="help-output" rows="19" readonly spellcheck="false">'+esc(result.output)+'</textarea>':empty("Ainda não há resposta. Consulte o help do firmware.");
+  const message=result?.truncated?'<div class="notice warning">A resposta atingiu o limite de leitura e pode estar incompleta.</div>':"";
+  return heading("Ajuda do firmware","Consulte a lista nativa de comandos do ESP32 conectado.")+
+    '<div class="grid">'+panel("Consulta help",'<div class="stack"><p class="small">Envia somente a consulta fixa help a 115200 baud. Não executa os comandos listados.</p>'+
+    (!state.connected?'<div class="empty">Conecte o ESP32 na <a href="#overview" class="accent">Visão geral</a> antes da consulta.</div>':'')+
+    '<div class="actions">'+btn("firmware-help",busy?"Consultando…":"Consultar help",false,busy||!state.connected)+btn("copy-help","Copiar resposta",true,busy||!result)+'</div></div>', '<span class="badge '+(result?.source==="demo"?"demo":"")+'">'+esc(source)+'</span>')+
+    panel("Saída serial",message+output+'<p class="small">Não é salva no histórico. Caracteres de controle e alguns identificadores incidentais são removidos. Revise o texto antes de compartilhar.</p>')+'</div>';
+}
+async function copyHelp() {
+  if(!helpResult)return;
+  try {
+    await navigator.clipboard.writeText(helpResult.output);
+    notice("Resposta copiada.");
+  } catch (_) {
+    const field=$("help-output");
+    if(field){field.focus();field.select();}
+    notice("Texto selecionado. Pressione Ctrl+C para copiar.");
+  }
 }
 function captureControls(kind, label) {
   const needsGPS=kind==="gps"&&state.mode==="serial";
@@ -103,25 +125,32 @@ function historyPage(){return heading("Histórico","SQLite local mantém até 1.
 function reportsPage(){const q=filterQuery();return heading("Relatórios","Exporte os registros agregados da base local, sem dados brutos de rádio.")+'<div class="grid">'+panel("Escopo da exportação",filters()+'<p class="small">Até 1.000 registros. Escolha fonte Serial para excluir a simulação.</p>',"",12)+panel("CSV",'<p class="small">Para planilhas, análise de métricas e importação de dados.</p><a class="btn" href="/api/reports/csv?'+attr(q)+'" download="marauder-report.csv">Baixar CSV ↓</a>',"",6)+panel("JSON",'<p class="small">Para integrar outros sistemas ou consultar os modelos de dados.</p><a class="btn" href="/api/reports/json?'+attr(q)+'" download="marauder-report.json">Baixar JSON ↓</a>',"",6)+'</div>';}
 function render(){
   updateTopbar();
-  const content=page==="overview"?overview():page==="wifi"||page==="ble"||page==="deauth"?radioPage(page):page==="channels"?channelPage():page==="signal"?signalPage():page==="gps"?gpsPage():page==="sd"?sdPage():page==="history"?historyPage():page==="reports"?reportsPage():telemetryPage();
+  const content=page==="overview"?overview():page==="help"?helpPage():page==="wifi"||page==="ble"||page==="deauth"?radioPage(page):page==="channels"?channelPage():page==="signal"?signalPage():page==="gps"?gpsPage():page==="sd"?sdPage():page==="history"?historyPage():page==="reports"?reportsPage():telemetryPage();
   $("page-content").innerHTML=content;
 }
 async function getPorts(){const data=await api("/api/ports");serialAvailable=data.serial_available;ports=data.ports;if(!ports.some(p=>p.device===selectedPort))selectedPort=ports.length===1?ports[0].device:"";}
-async function sync(){info=await api("/api/info");state=await api("/api/telemetry");if(state.connected&&state.mode)selectedMode=state.mode;}
+async function sync(){const previous=state.mode;info=await api("/api/info");state=await api("/api/telemetry");if(previous!==state.mode||!state.connected)helpResult=null;if(state.connected&&state.mode)selectedMode=state.mode;}
 async function loadHistory(){history=await api("/api/history?"+filterQuery());}
 async function run(work){if(busy)return;busy=true;render();try{await work();}catch(e){notice(e.message,true);try{await sync();}catch(_){} }finally{busy=false;render();}}
 const endpoints={wifi:"/api/wifi/sample",ble:"/api/ble/sample",deauth:"/api/wifi/deauth/sample",gps:"/api/peripherals/gps/sample"};
 document.addEventListener("click",e=>{
   const el=e.target.closest("[data-action]");if(!el||el.disabled)return;
   const action=el.dataset.action;
+  if(action==="copy-help"){copyHelp();return;}
   if(action==="clear-history"&&!window.confirm("Apagar todos os registros locais?"))return;
   run(async()=>{
     if(action==="ports"){await getPorts();notice("Portas atualizadas.");}
     else if(action==="connect"){
       await api("/api/connect","POST",{mode:selectedMode,port:selectedMode==="serial"?selectedPort:null});
-      authorized=false;gpsConfirmed=false;await sync();notice(state.mode==="demo"?"Simulação iniciada.":"ESP32 identificado.");
-    }else if(action==="disconnect"){await api("/api/disconnect","POST");authorized=false;gpsConfirmed=false;await sync();notice("Sessão encerrada.");}
+      authorized=false;gpsConfirmed=false;helpResult=null;await sync();notice(state.mode==="demo"?"Simulação iniciada.":"ESP32 identificado.");
+    }else if(action==="disconnect"){await api("/api/disconnect","POST");authorized=false;gpsConfirmed=false;helpResult=null;await sync();notice("Sessão encerrada.");}
     else if(action==="info"){await api("/api/info/refresh","POST");await sync();notice("Informações atualizadas.");}
+    else if(action==="firmware-help"){
+      if(!state.connected)return;
+      helpResult=null;
+      helpResult=await api("/api/help","POST");
+      notice(helpResult.source==="demo"?"Ajuda simulada recebida.":"Resposta do firmware recebida.");
+    }
     else if(action.startsWith("sample-")){
       const kind=action.slice(7);
       if(!endpoints[kind]||!state.connected||(state.mode==="serial"&&(!authorized||(kind==="gps"&&!gpsConfirmed))))return;
@@ -152,7 +181,7 @@ window.addEventListener("hashchange",route);
 function connectSocket(){
   socket=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/api/telemetry/ws");
   socket.onopen=()=>{wsOpen=true;updateTopbar();if(page==="telemetry"&&!busy)render();};
-  socket.onmessage=e=>{try{const next=JSON.parse(e.data);if(JSON.stringify(next)!==JSON.stringify(state)){const changed=next.mode!==state.mode;state=next;if(changed){authorized=false;gpsConfirmed=false;api("/api/info").then(x=>{info=x;if(!busy)render();}).catch(()=>{});}if(!busy)render();else updateTopbar();}}catch(_){}};
+  socket.onmessage=e=>{try{const next=JSON.parse(e.data);if(JSON.stringify(next)!==JSON.stringify(state)){const changed=next.mode!==state.mode;state=next;if(changed){authorized=false;gpsConfirmed=false;helpResult=null;api("/api/info").then(x=>{info=x;if(!busy)render();}).catch(()=>{});}if(!busy)render();else updateTopbar();}}catch(_){}};
   socket.onclose=()=>{wsOpen=false;updateTopbar();if(page==="telemetry"&&!busy)render();setTimeout(connectSocket,3000);};
   socket.onerror=()=>socket.close();
 }

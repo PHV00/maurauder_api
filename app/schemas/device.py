@@ -24,3 +24,10 @@ class DeviceInfo(TypedDict, total=False):
 
 class DiagnosticResponse(DeviceStatus):
     device: DeviceInfo
+
+
+class FirmwareHelp(BaseModel):
+    """Resposta textual da consulta fixa help; não é uma interface de comandos."""
+    source: Mode
+    output: str
+    truncated: bool

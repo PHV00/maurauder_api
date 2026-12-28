@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends
 
 from ..core.dependencies import DeviceDep
 from ..core.security import require_local_client
-from ..schemas.device import DiagnosticResponse
+from ..schemas.device import DiagnosticResponse, FirmwareHelp
 
 router = APIRouter(prefix="/api", tags=["Diagnóstico"])
 
@@ -17,3 +17,11 @@ def info(device: DeviceDep):
              dependencies=[Depends(require_local_client)], summary="Atualizar diagnóstico")
 def refresh(device: DeviceDep):
     return device.refresh()
+
+
+@router.post("/help", response_model=FirmwareHelp,
+             dependencies=[Depends(require_local_client)],
+             summary="Consultar ajuda nativa do firmware",
+             description="Envia exclusivamente 'help' pela serial e retorna o texto recebido. Não aceita comandos livres.")
+def help_firmware(device: DeviceDep):
+    return device.query_help()

@@ -21,6 +21,7 @@ function setup({portsFail=false} = {}) {
   let connected = false, mode = null;
   const nodes = {};
   const calls = [];
+  let clipboard = "";
   const listeners = {};
   const windowListeners = {};
   const location = {hash:"#overview",protocol:"http:",host:"127.0.0.1:8000"};
@@ -40,19 +41,20 @@ function setup({portsFail=false} = {}) {
     if (url==="/api/connect") {
       connected=true;mode=JSON.parse(options.body).mode;return response(info());
     }
+    if (url==="/api/help") return response({source:mode,output:"Help received <text>",truncated:false});
     if (url==="/api/disconnect") {connected=false;mode=null;return response(info());}
     throw new Error("Unexpected request: "+url);
   };
   const globalTop = {};
   const globalHistory = {};
-  const runtime = vm.createContext({document,location,fetch,URLSearchParams,console,setTimeout,clearTimeout,window:{addEventListener(name,fn){windowListeners[name]=fn;},confirm:()=>true}});
+  const runtime = vm.createContext({document,location,fetch,URLSearchParams,console,setTimeout,clearTimeout,navigator:{clipboard:{writeText:async value=>{clipboard=value;}}},window:{addEventListener(name,fn){windowListeners[name]=fn;},confirm:()=>true}});
   // Mimic immutable browser globals. The previous global function top() threw here.
   Object.defineProperty(runtime,"top",{value:globalTop,writable:false,configurable:false});
   Object.defineProperty(runtime,"history",{value:globalHistory,writable:false,configurable:false});
   vm.runInContext(source,runtime);
   assert.equal(runtime.top,globalTop);
   assert.equal(runtime.history,globalHistory);
-  return {nodes,calls,listeners,windowListeners,location};
+  return {nodes,calls,listeners,windowListeners,location,getClipboard:()=>clipboard};
 }
 
 test("browser globals cannot prevent overview rendering or serial connect", async()=>{
@@ -82,6 +84,22 @@ test("port enumeration failure still displays connection and demo mode",async()=
 test("HTML includes a visible startup fallback and versioned scripts",()=>{
   assert.match(html,/Conexão com dispositivo/);
   assert.match(html,/Carregando os controles/);
-  assert.match(html,/app\.js\?v=0\.3\.1/);
+  assert.match(html,/app\.js\?v=0\.3\.2/);
   assert.match(html,/href="\/docs"/);
+});
+
+
+test("firmware help page queries and copies escaped, read-only output",async()=>{
+  const app=setup();
+  await waitFor(()=>app.nodes.notice?.textContent==="API local pronta.");
+  app.listeners.click({target:{closest:()=>({dataset:{action:"connect"},disabled:false})}});
+  await waitFor(()=>app.nodes["status-text"].textContent==="ESP32 conectado");
+  app.location.hash="#help";app.windowListeners.hashchange();
+  assert.match(app.nodes["page-content"].innerHTML,/Consultar help/);
+  app.listeners.click({target:{closest:()=>({dataset:{action:"firmware-help"},disabled:false})}});
+  await waitFor(()=>app.nodes["page-content"].innerHTML.includes("Help received &lt;text&gt;"));
+  assert.match(app.nodes["page-content"].innerHTML,/readonly/);
+  assert.ok(app.calls.some(([url,opt])=>url==="/api/help"&&opt.method==="POST"&&opt.body===undefined));
+  app.listeners.click({target:{closest:()=>({dataset:{action:"copy-help"},disabled:false})}});
+  await waitFor(()=>app.getClipboard()==="Help received <text>");
 });

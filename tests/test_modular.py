@@ -16,7 +16,7 @@ class ModularTests(unittest.TestCase):
     def test_openapi_contract(self):
         with TestClient(create_app(testing=True)) as client:
             spec = client.get("/openapi.json").json()
-            self.assertEqual(spec["info"]["version"], "0.3.1")
+            self.assertEqual(spec["info"]["version"], "0.3.2")
             self.assertTrue({
                 "/api/ports", "/api/status", "/api/connect",
                 "/api/disconnect", "/api/info", "/api/info/refresh",

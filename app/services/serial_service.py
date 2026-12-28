@@ -1,6 +1,7 @@
 """Transporte serial limitado a consultas e amostras diagnósticas fixas."""
 from __future__ import annotations
 
+import re
 import time
 from typing import Any
 
@@ -24,6 +25,28 @@ Hardware: ESP32 (simulado)
 App partition: app0
 ESP-IDF: simulado
 """
+
+
+# A consulta de ajuda nunca aceita um comando fornecido pelo cliente.
+HELP_MAX_BYTES = 65536
+HELP_TIMEOUT = 10.0
+HELP_QUIET = 1.2
+DEMO_HELP = """[SIMULAÇÃO: exemplo fictício, não é a lista real do firmware]
+help - Mostrar ajuda
+info - Mostrar informações do dispositivo
+"""
+
+
+def clean_help_output(raw: str) -> str:
+    """Texto simples para exibição, removendo escapes e endereços incidentais."""
+    raw = re.sub(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)", "", raw)
+    raw = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", raw)
+    raw = raw.replace("\r\n", "\n").replace("\r", "\n")
+    raw = "".join(c for c in raw if c in "\n\t" or c.isprintable())
+    raw = re.sub(r"(?i)(?<![0-9a-f])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![0-9a-f])", "[MAC omitido]", raw)
+    # Linhas de configuração que eventualmente apareçam junto à ajuda.
+    raw = re.sub(r"(?im)^(\s*(?:password|passphrase|psk|token|ssid|station mac|bssid)\s*[:=]).*$", r"\1 [omitido]", raw)
+    return raw.strip()
 
 
 class DeviceError(RuntimeError):
@@ -102,6 +125,26 @@ class SerialTransport:
         except (OSError, ValueError) as exc:
             raise DeviceError("Falha na comunicação serial. Reconecte o dispositivo.") from exc
 
+    def query_help(self) -> tuple[str, bool]:
+        """Obtém somente a ajuda nativa, com limite de tempo, bytes e silêncio."""
+        try:
+            self._serial.reset_input_buffer()
+            self._serial.write(b"help\n")
+            self._serial.flush()
+            buffer = bytearray()
+            deadline = time.monotonic() + HELP_TIMEOUT
+            last_data: float | None = None
+            while time.monotonic() < deadline and len(buffer) < HELP_MAX_BYTES:
+                chunk = self._serial.read(min(512, HELP_MAX_BYTES - len(buffer)))
+                if chunk:
+                    buffer.extend(chunk)
+                    last_data = time.monotonic()
+                elif last_data is not None and time.monotonic() - last_data >= HELP_QUIET:
+                    return buffer.decode("utf-8", errors="replace"), False
+            return buffer.decode("utf-8", errors="replace"), bool(buffer)
+        except (OSError, ValueError) as exc:
+            raise DeviceError("Falha ao consultar help pela serial. Reconecte o dispositivo.") from exc
+
     def collect(self, module: RadioModule) -> str:
         """Janela curta e limitada; encerra a observação mesmo em caso de falha."""
         commands = {
@@ -146,6 +189,9 @@ class SerialTransport:
 class DemoTransport:
     def query_info(self) -> str:
         return DEMO_INFO
+
+    def query_help(self) -> tuple[str, bool]:
+        return DEMO_HELP, False
 
     def close(self) -> None:
         pass

@@ -8,8 +8,9 @@ from typing import Any
 
 from ..core.config import BAUD_RATE
 from ..schemas.telemetry import RadioModule, Snapshot
+from ..schemas.device import FirmwareHelp
 from .metrics import parse_metrics, simulated_metrics
-from .serial_service import DeviceError, DemoTransport, SerialTransport, list_serial_ports, parse_info
+from .serial_service import DeviceError, DemoTransport, SerialTransport, list_serial_ports, parse_info, clean_help_output
 
 
 class DeviceService:
@@ -78,6 +79,23 @@ class DeviceService:
             self._info = parsed
             self._updated_at = datetime.now(timezone.utc).isoformat()
             return self.cached_info()
+
+    def query_help(self) -> FirmwareHelp:
+        """Consulta de leitura, sem histórico e sem parâmetros de comando."""
+        with self._lock:
+            if self._transport is None:
+                raise DeviceError("Conecte o ESP32 ou inicie o modo simulação.")
+            try:
+                raw, truncated = self._transport.query_help()
+            except DeviceError:
+                self.disconnect()
+                raise
+            output = clean_help_output(raw)
+            meaningful = [line for line in output.splitlines()
+                          if line.strip().casefold().strip("> #") not in {"", "help"}]
+            if not meaningful:
+                raise DeviceError("O firmware não retornou conteúdo de ajuda. Verifique a CLI e tente novamente.")
+            return FirmwareHelp(source=self._mode, output=output, truncated=truncated)
 
     def sample(self, module: RadioModule) -> Snapshot:
         """Medição agregada, sem selecionar dispositivos ou executar comandos livres."""

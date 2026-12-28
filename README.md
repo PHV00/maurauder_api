@@ -1,4 +1,4 @@
-# maurauder_api — Marauder Diagnostics 0.3.1
+# maurauder_api — Marauder Diagnostics 0.3.2
 
 Interface visual local para o ESP32 com firmware Marauder, usando FastAPI, PySerial,
 JavaScript e SQLite. O PC assume o papel da tela: não é necessário ter display físico.
@@ -64,6 +64,20 @@ Em hardware com SD instalado, o próprio firmware pode salvar capturas se essa
 opção estiver habilitada; desative a gravação de capturas no firmware antes de
 usar a análise agregada.
 
+## Ajuda do firmware
+
+Depois de conectar o ESP32, abra **Ajuda do firmware** no menu ou na Visão geral
+e clique em **Consultar help**. O texto recebido será exibido em um campo somente
+leitura, com a opção **Copiar resposta**. Se a cópia automática não estiver
+disponível, use Ctrl+C no campo selecionado.
+
+A rota POST /api/help executa apenas a consulta fixa help (não recebe um comando
+livre). A leitura é limitada a 10 segundos e 64 KiB; um indicador sinaliza
+possível truncamento. A saída não é armazenada no SQLite ou no histórico.
+Caracteres de controle e alguns identificadores incidentais são removidos.
+Revise a resposta antes de compartilhar. Em modo demo, a lista é fictícia e
+identificada como simulação. Nenhum comando listado é executado.
+
 ## Módulos e limitações
 
 | Tela | Funcionalidade | Fonte |
@@ -100,6 +114,7 @@ Git). A API oferece remoção do histórico; o console solicita confirmação.
 | POST | /api/connect | Conectar via serial ou demo |
 | POST | /api/disconnect | Encerrar conexão |
 | POST | /api/info/refresh | Atualizar informações |
+| POST | /api/help | Consulta fixa à ajuda nativa do firmware |
 | POST | /api/wifi/sample | Amostra Wi-Fi |
 | GET | /api/wifi/channels | Última distribuição por canal |
 | POST | /api/wifi/deauth/sample | Observação defensiva |
