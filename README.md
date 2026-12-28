@@ -1,4 +1,4 @@
-# maurauder_api — Marauder Diagnostics 0.3.0
+# maurauder_api — Marauder Diagnostics 0.3.1
 
 Interface visual local para o ESP32 com firmware Marauder, usando FastAPI, PySerial,
 JavaScript e SQLite. O PC assume o papel da tela: não é necessário ter display físico.
@@ -156,6 +156,12 @@ A aplicação preserva as rotas da versão 0.2.0.
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Para executar também o teste de inicialização do dashboard (Node.js instalado):
+
+```powershell
+node --test tests/test_dashboard.js
 ```
 
 Testes cobrem contratos, integração, simulação, serial com mocks,

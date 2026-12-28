@@ -1,3 +1,4 @@
+(() => {
 "use strict";
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? "—").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -28,7 +29,7 @@ function notice(message, error=false) {
   activity.unshift({time:new Date().toISOString(),message});
   activity=activity.slice(0,20);
 }
-function top() {
+function updateTopbar() {
   $("breadcrumb").textContent=pages[page];
   $("status-text").textContent=state.connected ? (state.mode==="demo"?"Simulação ativa":"ESP32 conectado") : "Desconectado";
   $("status-dot").className="dot"+(state.connected?(state.mode==="demo"?" demo":" on"):"");
@@ -101,7 +102,7 @@ function filterQuery(){const p=new URLSearchParams();if(filterModule)p.set("modu
 function historyPage(){return heading("Histórico","SQLite local mantém até 1.000 amostras agregadas. Simulação e medições têm fontes distintas.")+'<div class="grid">'+panel("Filtrar registros",filters()+'<div class="actions">'+btn("history","Atualizar histórico",true,busy)+'<button class="danger" type="button" data-action="clear-history"'+disabled(busy)+'>Limpar histórico</button></div>',"",12)+panel("Registros recentes",table(history),'<span class="badge">'+history.length+' exibidos</span>')+'</div>';}
 function reportsPage(){const q=filterQuery();return heading("Relatórios","Exporte os registros agregados da base local, sem dados brutos de rádio.")+'<div class="grid">'+panel("Escopo da exportação",filters()+'<p class="small">Até 1.000 registros. Escolha fonte Serial para excluir a simulação.</p>',"",12)+panel("CSV",'<p class="small">Para planilhas, análise de métricas e importação de dados.</p><a class="btn" href="/api/reports/csv?'+attr(q)+'" download="marauder-report.csv">Baixar CSV ↓</a>',"",6)+panel("JSON",'<p class="small">Para integrar outros sistemas ou consultar os modelos de dados.</p><a class="btn" href="/api/reports/json?'+attr(q)+'" download="marauder-report.json">Baixar JSON ↓</a>',"",6)+'</div>';}
 function render(){
-  top();
+  updateTopbar();
   const content=page==="overview"?overview():page==="wifi"||page==="ble"||page==="deauth"?radioPage(page):page==="channels"?channelPage():page==="signal"?signalPage():page==="gps"?gpsPage():page==="sd"?sdPage():page==="history"?historyPage():page==="reports"?reportsPage():telemetryPage();
   $("page-content").innerHTML=content;
 }
@@ -146,14 +147,26 @@ document.addEventListener("change",e=>{
     const btn=document.querySelector('[data-action="save-sd"]');if(btn)btn.disabled=busy||files.length===0;
   }
 });
-function route(){const next=location.hash.slice(1);page=Object.hasOwn(pages,next)?next:"overview";render();if(page==="history")run(loadHistory);}
+function route(){const next=location.hash.slice(1);page=Object.prototype.hasOwnProperty.call(pages,next)?next:"overview";render();if(page==="history")run(loadHistory);}
 window.addEventListener("hashchange",route);
 function connectSocket(){
   socket=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/api/telemetry/ws");
-  socket.onopen=()=>{wsOpen=true;top();if(page==="telemetry"&&!busy)render();};
-  socket.onmessage=e=>{try{const next=JSON.parse(e.data);if(JSON.stringify(next)!==JSON.stringify(state)){const changed=next.mode!==state.mode;state=next;if(changed){authorized=false;gpsConfirmed=false;api("/api/info").then(x=>{info=x;if(!busy)render();}).catch(()=>{});}if(!busy)render();else top();}}catch(_){}};
-  socket.onclose=()=>{wsOpen=false;top();if(page==="telemetry"&&!busy)render();setTimeout(connectSocket,3000);};
+  socket.onopen=()=>{wsOpen=true;updateTopbar();if(page==="telemetry"&&!busy)render();};
+  socket.onmessage=e=>{try{const next=JSON.parse(e.data);if(JSON.stringify(next)!==JSON.stringify(state)){const changed=next.mode!==state.mode;state=next;if(changed){authorized=false;gpsConfirmed=false;api("/api/info").then(x=>{info=x;if(!busy)render();}).catch(()=>{});}if(!busy)render();else updateTopbar();}}catch(_){}};
+  socket.onclose=()=>{wsOpen=false;updateTopbar();if(page==="telemetry"&&!busy)render();setTimeout(connectSocket,3000);};
   socket.onerror=()=>socket.close();
 }
 route();
-run(async()=>{await getPorts();await sync();notice("API local pronta.");}).finally(connectSocket);
+run(async()=>{
+  // Uma falha na enumeração das portas não deve impedir a tela nem a simulação.
+  let portError = null;
+  try { await getPorts(); } catch (e) { portError = e; }
+  await sync();
+  if (portError) notice("Não foi possível enumerar as portas. Clique em Atualizar ou use Simulação.", true);
+  else notice("API local pronta.");
+}).finally(()=>{
+  if (typeof WebSocket !== "undefined") {
+    try { connectSocket(); } catch (_) { updateTopbar(); }
+  }
+});
+})();

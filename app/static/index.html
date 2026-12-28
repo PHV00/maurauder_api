@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Marauder Diagnostics — Console</title>
-  <link rel="stylesheet" href="/static/styles.css">
-  <script src="/static/app.js" defer></script>
+  <link rel="stylesheet" href="/static/styles.css?v=0.3.1">
+  <script src="/static/app.js?v=0.3.1" defer></script>
 </head>
 <body>
   <div class="layout">
@@ -27,7 +27,7 @@
         <a href="#gps" data-page="gps"><span>⌖</span> GPS</a>
         <a href="#sd" data-page="sd"><span>▤</span> MicroSD</a>
       </nav>
-      <div class="sidebar-bottom"><a href="/docs">Swagger UI ↗</a><a href="/redoc">ReDoc ↗</a><small>API 0.3.0 · servidor local</small></div>
+      <div class="sidebar-bottom"><a href="/docs">Swagger UI ↗</a><a href="/redoc">ReDoc ↗</a><small>API 0.3.1 · servidor local</small></div>
     </aside>
     <main class="main">
       <header class="topbar">
@@ -37,7 +37,17 @@
       <section class="content">
         <div id="notice" class="notice" role="status" hidden></div>
         <div id="mode-banner" class="notice demo" hidden>Modo simulação ativo. Os valores abaixo não são medições reais.</div>
-        <div id="page-content"></div>
+        <div id="page-content">
+          <div class="heading"><div><h1>Visão geral</h1><p>Console local para o ESP32.</p></div></div>
+          <div class="grid">
+            <section class="panel span-7">
+              <h2>Conexão com dispositivo</h2>
+              <p role="status">Carregando os controles da conexão USB/Serial…</p>
+              <p class="small">Se esta mensagem permanecer, recarregue a página com Ctrl+F5. Você também pode verificar a API pela documentação.</p>
+              <a class="btn secondary" href="/docs">Abrir Swagger ↗</a>
+            </section>
+          </div>
+        </div>
       </section>
     </main>
   </div>
