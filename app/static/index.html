@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Marauder Diagnostics</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="header">
+      <div class="brand">
+        <div class="mark" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div><h1>Marauder Diagnostics</h1><p>Painel serial local</p></div>
+      </div>
+      <a class="docs" href="/docs">API docs <span aria-hidden="true">↗</span></a>
+    </header>
+    <section class="statusbar" aria-live="polite">
+      <div class="state"><span id="indicator" class="indicator"></span><strong id="status">Desconectado</strong></div>
+      <div class="meta"><span id="port-label">Sem porta</span><span>115200 baud</span></div>
+    </section>
+    <div class="grid">
+      <section class="panel connection">
+        <h2>Conexão</h2>
+        <label for="mode">Modo</label>
+        <select id="mode"><option value="serial">ESP32 via USB</option><option value="demo">Simulação</option></select>
+        <label for="ports">Porta serial</label>
+        <div class="port-row"><select id="ports" aria-label="Porta serial"><option value="">Carregando...</option></select><button id="scan" class="secondary" aria-label="Atualizar portas">↻</button></div>
+        <p id="port-hint" class="hint">Feche o monitor serial do Arduino IDE antes de conectar.</p>
+        <div class="actions"><button id="connect">Conectar</button><button id="disconnect" class="secondary" disabled>Desconectar</button></div>
+      </section>
+      <section class="panel device">
+        <div class="panel-title"><h2>Dispositivo</h2><button id="refresh" class="secondary refresh" disabled>Atualizar dados</button></div>
+        <div id="demo-banner" class="demo" hidden>Modo de simulação — não conectado a uma placa física.</div>
+        <dl class="details">
+          <div><dt>Firmware</dt><dd id="firmware">—</dd></div>
+          <div><dt>Versão</dt><dd id="version">—</dd></div>
+          <div><dt>Perfil de hardware</dt><dd id="hardware">—</dd></div>
+          <div><dt>ESP-IDF</dt><dd id="esp-idf">—</dd></div>
+          <div><dt>Partição</dt><dd id="partition">—</dd></div>
+          <div><dt>FCC ID</dt><dd id="fcc">—</dd></div>
+        </dl>
+        <p id="updated" class="hint">Aguardando conexão.</p>
+      </section>
+    </div>
+    <section class="panel activity">
+      <div class="panel-title"><h2>Eventos desta sessão</h2><button id="clear" class="secondary">Limpar</button></div>
+      <div id="events" role="log" aria-live="polite"><div class="empty">Nenhum evento registrado.</div></div>
+    </section>
+    <footer>Consulta do dispositivo em modo de diagnóstico. Nenhum log bruto ou endereço MAC é armazenado.</footer>
+  </main>
+</body>
+</html>
